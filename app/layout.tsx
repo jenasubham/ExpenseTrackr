@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/context/AuthContext";
+import { NetworkProvider } from "@/lib/context/NetworkContext";
 import PWARegister from "@/components/PWARegister";
+import OfflineBanner from "@/components/OfflineBanner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,10 +52,13 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL,GRAD,opsz@400,1,0,24&display=swap" rel="stylesheet" />
       </head>
       <body className="min-h-full flex flex-col bg-[#0D0D0D] text-[#e2e2e2]">
-        <AuthProvider>
-          <PWARegister />
-          {children}
-        </AuthProvider>
+        <NetworkProvider>
+          <AuthProvider>
+            <PWARegister />
+            <OfflineBanner />
+            {children}
+          </AuthProvider>
+        </NetworkProvider>
       </body>
     </html>
   );

@@ -4,10 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, updateProfile } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useAuth } from '@/lib/context/AuthContext';
+import { useNetwork } from '@/lib/context/NetworkContext';
 import { ensureDemoDataSeeded } from '@/lib/demoSeeder';
 import { Eye, EyeOff, Zap } from 'lucide-react';
 
 export default function LoginPage() {
+  const { isOffline } = useNetwork();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,6 +95,11 @@ export default function LoginPage() {
   const handleAuthSubmit = async () => {
     setError('');
     
+    if (isOffline) {
+      setError('An active internet connection is required to authenticate.');
+      return;
+    }
+
     if (!isFormValid) return;
 
     setLoading(true);
@@ -131,6 +138,10 @@ export default function LoginPage() {
 
   const handleGoogleLogin = async () => {
     setError('');
+    if (isOffline) {
+      setError('An active internet connection is required to authenticate.');
+      return;
+    }
     setGoogleLoading(true);
     try {
       const provider = new GoogleAuthProvider();
@@ -148,6 +159,10 @@ export default function LoginPage() {
 
   const handleDemoLogin = async () => {
     setError('');
+    if (isOffline) {
+      setError('An active internet connection is required to authenticate.');
+      return;
+    }
     setDemoLoading(true);
     try {
       let userCredential;
@@ -252,6 +267,23 @@ export default function LoginPage() {
 
       {/* Form Section */}
       <section className="flex flex-col gap-[20px] w-full">
+        {/* Network Connection Warning Card (Offline mode) */}
+        {isOffline && (
+          <div className="relative bg-gradient-to-r from-[#241c12] via-[#1a1c1c] to-[#181919] border border-[#ffb74d]/40 rounded-xl overflow-hidden shadow-[0_4px_20px_rgba(255,183,77,0.08)] animate-fade-in p-3.5 flex items-center gap-3 text-left">
+            <div className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-[#ffb74d]/10 border border-[#ffb74d]/30 flex items-center justify-center text-[#ffb74d] shrink-0">
+              <span className="material-symbols-outlined text-[18px]">wifi_off</span>
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-bold text-[13px] text-[#ffffff] font-[family-name:var(--font-geist-sans)] tracking-tight">
+                Internet Connection Required
+              </span>
+              <span className="text-[11px] text-[#a0a595] font-medium font-[family-name:var(--font-inter)]">
+                An active network connection is required to authenticate.
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Email Input */}
         <div className="flex flex-col gap-1.5">
           <label className="text-[11px] leading-[16px] tracking-[0.05em] font-bold text-[#c3caac] uppercase font-[family-name:var(--font-geist-sans)]">

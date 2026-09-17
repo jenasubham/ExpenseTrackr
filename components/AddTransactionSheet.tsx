@@ -101,13 +101,13 @@ export default function AddTransactionSheet({
       if (mode === 'edit' && transaction) {
         const docRef = doc(db, 'transactions', transaction.id);
         await updateDoc(docRef, transactionData);
-        setToast('Transaction updated successfully!');
+        setToast(typeof navigator !== 'undefined' && !navigator.onLine ? 'Updated offline! Will sync online.' : 'Transaction updated successfully!');
       } else {
         await addDoc(collection(db, 'transactions'), {
           ...transactionData,
           createdAt: new Date().toISOString()
         });
-        setToast('Transaction added successfully!');
+        setToast(typeof navigator !== 'undefined' && !navigator.onLine ? 'Saved offline! Will sync online.' : 'Transaction added successfully!');
       }
 
       setTimeout(() => {
