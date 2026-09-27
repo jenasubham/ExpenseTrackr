@@ -2,19 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, adminAuth } from '@/lib/firebase-admin';
 import * as admin from 'firebase-admin';
 
+// Premium user UID - only this user can access the savings vault feature
 const PREMIUM_UID = '8GM1OOIkAWWBKEiKbtlRWgSZQgE3';
 
-// Helper to authenticate request using verified Firebase ID token
+// Authenticate request using verified Firebase ID token (no legacy fallbacks)
 async function getAuthenticatedUID(request: NextRequest): Promise<string | null> {
   const token = request.cookies.get('auth_token')?.value;
   if (!token) return null;
 
   try {
     const decoded = await adminAuth.verifyIdToken(token);
-    return decoded.uid === PREMIUM_UID ? PREMIUM_UID : null;
+    return decoded.uid;
   } catch {
-    // Fallback if legacy cookie is present
-    return token === PREMIUM_UID ? PREMIUM_UID : null;
+    return null;
   }
 }
 
@@ -22,7 +22,12 @@ export async function GET(request: NextRequest) {
   try {
     const userId = await getAuthenticatedUID(request);
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Only premium user can access the savings vault
+    if (userId !== PREMIUM_UID) {
+      return NextResponse.json({ error: 'Feature not available' }, { status: 403 });
     }
 
     const snapshot = await adminDb
@@ -56,7 +61,12 @@ export async function POST(request: NextRequest) {
   try {
     const userId = await getAuthenticatedUID(request);
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Only premium user can access the savings vault
+    if (userId !== PREMIUM_UID) {
+      return NextResponse.json({ error: 'Feature not available' }, { status: 403 });
     }
 
     const { month, amount, notes } = await request.json();
@@ -69,7 +79,7 @@ export async function POST(request: NextRequest) {
       userId,
       month,
       amount: Number(amount),
-      notes: (notes || '').trim(),
+      notes: (notes || '').trim().slice(0, 500),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
@@ -84,7 +94,12 @@ export async function DELETE(request: NextRequest) {
   try {
     const userId = await getAuthenticatedUID(request);
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Only premium user can access the savings vault
+    if (userId !== PREMIUM_UID) {
+      return NextResponse.json({ error: 'Feature not available' }, { status: 403 });
     }
 
     const { searchParams } = request.nextUrl;
@@ -101,6 +116,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
+    // Verify document ownership before deletion
     if (docSnap.data()?.userId !== userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }

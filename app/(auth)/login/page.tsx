@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, sendPasswordResetEmail, updateProfile } from 'firebase/auth';
@@ -8,13 +8,10 @@ import { ensureDemoDataSeeded } from '@/lib/demoSeeder';
 import { Eye, EyeOff, Zap } from 'lucide-react';
 
 export default function LoginPage() {
-  const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -27,14 +24,13 @@ export default function LoginPage() {
   const [resetEmailError, setResetEmailError] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
     if (user && !authLoading) {
       user.getIdToken().then((idToken) => {
-        document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60 * 24 * 30}`;
+        document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60}; SameSite=Strict; Secure`;
         window.location.href = '/';
       }).catch(() => {
         window.location.href = '/';
@@ -63,32 +59,12 @@ export default function LoginPage() {
   const handlePasswordBlur = () => {
     if (!password) {
       setPasswordError('Password is required');
-    } else if (isSignUp && password.length < 6) {
-      setPasswordError('Password must be at least 6 characters');
     } else {
       setPasswordError('');
     }
-
-    if (isSignUp && confirmPassword && password !== confirmPassword) {
-      setConfirmPasswordError('Passwords do not match');
-    } else if (isSignUp && confirmPassword && password === confirmPassword) {
-      setConfirmPasswordError('');
-    }
   };
 
-  const handleConfirmPasswordBlur = () => {
-    if (isSignUp && !confirmPassword) {
-      setConfirmPasswordError('Please confirm your password');
-    } else if (isSignUp && password !== confirmPassword) {
-      setConfirmPasswordError('Passwords do not match');
-    } else {
-      setConfirmPasswordError('');
-    }
-  };
-
-  const isFormValid = isSignUp
-    ? email && password && confirmPassword && !emailError && !passwordError && !confirmPasswordError && password === confirmPassword
-    : email && password && !emailError && !passwordError;
+  const isFormValid = email && password && !emailError && !passwordError;
 
   const handleAuthSubmit = async () => {
     setError('');
@@ -97,32 +73,17 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      let userCredential;
-      if (isSignUp) {
-        userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      } else {
-        userCredential = await signInWithEmailAndPassword(auth, email, password);
-      }
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
       
       const idToken = await userCredential.user.getIdToken();
-      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60 * 24 * 30}`;
+      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60}; SameSite=Strict; Secure`;
       window.location.href = '/';
     } catch (err: unknown) {
       const firebaseError = err as { code?: string };
-      if (isSignUp) {
-        if (firebaseError.code === 'auth/email-already-in-use') {
-          setError('An account with this email already exists. Please log in.');
-        } else if (firebaseError.code === 'auth/weak-password') {
-          setError('Password should be at least 6 characters.');
-        } else {
-          setError('Failed to create account. Please try again.');
-        }
+      if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
+        setError('Invalid email or password.');
       } else {
-        if (firebaseError.code === 'auth/invalid-credential' || firebaseError.code === 'auth/user-not-found' || firebaseError.code === 'auth/wrong-password') {
-          setError('Invalid email or password.');
-        } else {
-          setError('Login failed. Please check your credentials.');
-        }
+        setError('Login failed. Please check your credentials.');
       }
     } finally {
       setLoading(false);
@@ -136,7 +97,7 @@ export default function LoginPage() {
       const provider = new GoogleAuthProvider();
       const userCredential = await signInWithPopup(auth, provider);
       const idToken = await userCredential.user.getIdToken();
-      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60 * 24 * 30}`;
+      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60}; SameSite=Strict; Secure`;
       window.location.href = '/';
     } catch (err) {
       console.error(err);
@@ -154,6 +115,7 @@ export default function LoginPage() {
       try {
         userCredential = await signInWithEmailAndPassword(auth, 'guest@expensetracker.com', 'guest123456');
       } catch {
+        // Fallback: create demo account if it doesn't exist yet
         userCredential = await createUserWithEmailAndPassword(auth, 'guest@expensetracker.com', 'guest123456');
       }
 
@@ -163,7 +125,7 @@ export default function LoginPage() {
       }
 
       const idToken = await userCredential.user.getIdToken();
-      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60 * 24 * 30}`;
+      document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60}; SameSite=Strict; Secure`;
       window.location.href = '/';
     } catch (err) {
       console.error(err);
@@ -221,33 +183,11 @@ export default function LoginPage() {
       {/* Header Section */}
       <header className="mb-[24px] flex flex-col items-center text-center">
         <h1 className="font-extrabold text-[28px] leading-[36px] tracking-[-0.04em] text-[#ffffff] mb-1 font-[family-name:var(--font-geist-sans)]">
-          {isSignUp ? 'Create Account' : 'Hey, Welcome Back'}
+          Hey, Welcome Back
         </h1>
         <p className="text-[14px] leading-[20px] text-[#c3caac] font-[family-name:var(--font-inter)] font-medium">
-          {isSignUp ? 'Start tracking your spending today.' : 'Track your spending. Own your money.'}
+          Track your spending. Own your money.
         </p>
-
-        {/* Tab Switcher */}
-        <div className="flex bg-[#1a1c1c] border border-[#333535] p-1 rounded-full mt-6 w-full max-w-[280px]">
-          <button
-            type="button"
-            onClick={() => { setIsSignUp(false); setError(''); }}
-            className={`flex-1 py-1.5 text-[13px] font-bold rounded-full transition-all cursor-pointer font-[family-name:var(--font-geist-sans)] ${
-              !isSignUp ? 'bg-[#b8f600] text-[#141f00] shadow-sm' : 'text-[#8d9479] hover:text-[#ffffff]'
-            }`}
-          >
-            Log In
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsSignUp(true); setError(''); }}
-            className={`flex-1 py-1.5 text-[13px] font-bold rounded-full transition-all cursor-pointer font-[family-name:var(--font-geist-sans)] ${
-              isSignUp ? 'bg-[#b8f600] text-[#141f00] shadow-sm' : 'text-[#8d9479] hover:text-[#ffffff]'
-            }`}
-          >
-            Sign Up
-          </button>
-        </div>
       </header>
 
       {/* Form Section */}
@@ -299,53 +239,21 @@ export default function LoginPage() {
           {passwordError && <span className="text-red-500 text-[12px] font-medium font-[family-name:var(--font-inter)]">{passwordError}</span>}
         </div>
 
-        {/* Confirm Password Input (only in Sign Up mode) */}
-        {isSignUp && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] leading-[16px] tracking-[0.05em] font-bold text-[#c3caac] uppercase font-[family-name:var(--font-geist-sans)]">
-              Confirm Password
-            </label>
-            <div className="relative">
-              <input
-                type={showConfirmPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (confirmPasswordError) setConfirmPasswordError('');
-                }}
-                onBlur={handleConfirmPasswordBlur}
-                className={`w-full bg-[#1a1c1c] border ${confirmPasswordError ? 'border-red-500 focus:border-red-500' : 'border-[#333535] focus:border-[#a1d800]'} rounded-xl pl-4 pr-12 py-[14px] text-[#ffffff] text-[15px] placeholder:text-[#474746] transition-colors duration-200 outline-none font-[family-name:var(--font-inter)]`}
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8d9479] hover:text-[#b8f600] transition-colors cursor-pointer flex items-center justify-center"
-              >
-                {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-              </button>
-            </div>
-            {confirmPasswordError && <span className="text-red-500 text-[12px] font-medium font-[family-name:var(--font-inter)]">{confirmPasswordError}</span>}
-          </div>
-        )}
-
-        {/* Forgot Password (only in Log In mode) */}
-        {!isSignUp && (
-          <div className="flex justify-end mt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setIsForgotPassword(true);
-                setResetSuccess(false);
-                setResetError('');
-                setResetEmailError('');
-              }}
-              className="text-[13px] leading-[16px] tracking-tight font-bold text-[#b8f600] font-[family-name:var(--font-geist-sans)] hover:underline cursor-pointer"
-            >
-              Forgot Password?
-            </button>
-          </div>
-        )}
+        {/* Forgot Password */}
+        <div className="flex justify-end mt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setIsForgotPassword(true);
+              setResetSuccess(false);
+              setResetError('');
+              setResetEmailError('');
+            }}
+            className="text-[13px] leading-[16px] tracking-tight font-bold text-[#b8f600] font-[family-name:var(--font-geist-sans)] hover:underline cursor-pointer"
+          >
+            Forgot Password?
+          </button>
+        </div>
 
         {/* Error Message Toast */}
         {error && (
@@ -367,7 +275,7 @@ export default function LoginPage() {
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-            ) : (isSignUp ? 'Create Account' : 'Login')}
+            ) : 'Login'}
           </button>
         </div>
 
