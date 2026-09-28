@@ -81,7 +81,24 @@ export default function ProfilePage() {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeletingSavings, setIsDeletingSavings] = useState(false);
 
-  const isPremiumUser = user?.uid === '8GM1OOIkAWWBKEiKbtlRWgSZQgE3';
+  const [isPremiumUser, setIsPremiumUser] = useState(false);
+
+  // Check premium status from Firebase Custom Claims (no hardcoded UIDs)
+  useEffect(() => {
+    const checkPremiumStatus = async () => {
+      if (!user) {
+        setIsPremiumUser(false);
+        return;
+      }
+      try {
+        const tokenResult = await user.getIdTokenResult();
+        setIsPremiumUser(tokenResult.claims.premium === true);
+      } catch {
+        setIsPremiumUser(false);
+      }
+    };
+    checkPremiumStatus();
+  }, [user]);
 
   // Fetch savings from API
   const fetchSavings = async () => {

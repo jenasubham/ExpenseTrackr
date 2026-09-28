@@ -96,6 +96,20 @@ export default function LoginPage() {
     try {
       const provider = new GoogleAuthProvider();
       const userCredential = await signInWithPopup(auth, provider);
+
+      // Block new users: Google Sign-In auto-creates accounts, but we only allow pre-registered users to log in.
+      // getAdditionalUserInfo returns metadata about the sign-in.
+      const { getAdditionalUserInfo } = await import('firebase/auth');
+      const additionalInfo = getAdditionalUserInfo(userCredential);
+
+      if (additionalInfo?.isNewUser) {
+        // Delete the auto-created account and show error
+        await userCredential.user.delete();
+        setError('No account found. Contact the admin to get access.');
+        setGoogleLoading(false);
+        return;
+      }
+
       const idToken = await userCredential.user.getIdToken();
       document.cookie = `auth_token=${idToken}; path=/; max-age=${60 * 60}; SameSite=Strict; Secure`;
       window.location.href = '/';
